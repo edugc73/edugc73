@@ -76,8 +76,12 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
 .cat div:first-child{display:flex;justify-content:space-between}
 .cat .track{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .cat .track i{display:block;height:100%;background:var(--out)}
+.bk{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+.bk .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk .hint,.bk label{margin:0}
+.alt{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:600;cursor:pointer}
 .foot{margin-top:18px;color:var(--muted);font-size:.82rem;text-align:center}
-@media (max-width:480px){form{grid-template-columns:1fr}}
+@media (max-width:480px){form{grid-template-columns:1fr}.bk .row{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -136,11 +140,24 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
     <ul id="list"></ul>
   </section>
 
-  <p class="foot">Os dados ficam salvos apenas neste navegador.</p>
+  <section>
+    <h2>Backup dos dados</h2>
+    <div class="bk">
+      <div class="row" id="bkBtns">
+        <button type="button" class="add" id="bkJson">Baixar backup (.json)</button>
+        <button type="button" class="alt" id="bkCsv">Baixar planilha (.csv)</button>
+      </div>
+      <p class="hint" id="bkNote">O backup guarda todos os lançamentos e o saldo inicial. Guarde o arquivo em um lugar seguro, como seu e-mail ou sua nuvem.</p>
+      <label>Restaurar um backup (substitui os dados atuais)<input id="bkFile" type="file" accept=".json,application/json"></label>
+      <p class="hint" id="bkMsg" role="status"></p>
+    </div>
+  </section>
+
+  <p class="foot">Os dados ficam salvos neste navegador. Baixe um backup de tempos em tempos.</p>
 </main>
 
 <script>
-const CATS={out:["Moradia","Alimentação","Mercado","Transporte","Farmácia","Lazer","Educação","Contas","Cartão","Outros"],
+const CATS={out:["Moradia","Alimentação","Cartão","Farmácia","Educação","Transporte","PSI","Lazer","Investimento","Outros"],
             in:["Salário","Extra","Investimentos","Outros"]};
 const KEY="controle-financeiro-v1";
 const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -225,6 +242,34 @@ $("form").onsubmit=e=>{
   if(period!=="all")period=date.slice(0,7);
   render();$("desc").focus();
 };
+
+let dl=null;
+function bkMsg(t,bad){const m=$("bkMsg");m.textContent=t;m.style.color=bad?"var(--out)":"var(--in)"}
+async function saveFile(name,data){
+  if(!dl){bkMsg("Download indisponível aqui. Abra o app em um navegador.",true);return}
+  try{await dl.save({filename:name,data});bkMsg("Arquivo "+name+" salvo.",false)}
+  catch(e){bkMsg(e&&e.code==="declined"?"Download cancelado.":"Não foi possível salvar o arquivo. Tente de novo.",true)}
+}
+$("bkJson").onclick=()=>saveFile("backup-financas-"+today()+".json",JSON.stringify({v:1,init,tx},null,1));
+$("bkCsv").onclick=()=>{
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const rows=tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const[y,m,d]=t.date.split("-");return [d+"/"+m+"/"+y,t.type==="in"?"Receita":"Despesa",q(t.desc+(t.g?" ("+t.k+"/"+t.n+")":"")),q(t.cat),(t.type==="in"?"":"-")+t.value.toFixed(2).replace(".",",")].join(";")});
+  saveFile("lancamentos-"+today()+".csv","\uFEFFData;Tipo;Descrição;Categoria;Valor\n"+rows.join("\n"));
+};
+$("bkFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());
+    if(!o||!Array.isArray(o.tx))throw 0;
+    const ok=o.tx.every(t=>t&&(t.type==="in"||t.type==="out")&&typeof t.desc==="string"&&typeof t.cat==="string"&&Number.isFinite(t.value)&&/^\d{4}-\d{2}-\d{2}$/.test(t.date));
+    if(!ok)throw 0;
+    tx=o.tx.map((t,i)=>({...t,id:t.id||Date.now()+i}));init=Number.isFinite(o.init)?o.init:0;
+    save();try{localStorage.setItem(KEY+"-init",String(init))}catch(err){}
+    $("init").value=init||"";render();bkMsg(tx.length+" lançamentos restaurados.",false);
+  }catch(err){bkMsg("Arquivo inválido. Escolha um backup .json baixado por este app.",true)}
+  e.target.value="";
+};
+if(window.claude&&window.claude.use){window.claude.use("downloads").then(d=>{dl=d;if(!d){$("bkBtns").hidden=true;$("bkNote").textContent="O download de arquivos não está disponível aqui. Abra o app em um navegador para fazer o backup."}}).catch(()=>{$("bkBtns").hidden=true})}
 
 load();$("init").value=init||"";$("date").value=today();setType("out");render();
 </script>
