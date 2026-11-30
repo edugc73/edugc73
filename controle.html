@@ -259,7 +259,15 @@ $("form").onsubmit=e=>{
 let dl=null;
 function bkMsg(t,bad){const m=$("bkMsg");m.textContent=t;m.style.color=bad?"var(--out)":"var(--in)"}
 async function saveFile(name,data){
-  if(!dl){bkMsg("Download indisponível aqui. Abra o app em um navegador.",true);return}
+  if(!dl){
+    if(window.claude){bkMsg("Download indisponível aqui. Abra o app em um navegador.",true);return}
+    try{
+      const u=URL.createObjectURL(new Blob([data],{type:name.endsWith(".csv")?"text/csv;charset=utf-8":"application/json"}));
+      const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),1000);bkMsg("Arquivo "+name+" baixado.",false);
+    }catch(e){bkMsg("Não foi possível baixar o arquivo.",true)}
+    return
+  }
   try{await dl.save({filename:name,data});bkMsg("Arquivo "+name+" salvo.",false)}
   catch(e){bkMsg(e&&e.code==="declined"?"Download cancelado.":"Não foi possível salvar o arquivo. Tente de novo.",true)}
 }
