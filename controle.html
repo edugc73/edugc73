@@ -21,9 +21,14 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Instrument Sans",system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+#secInit{order:2}
 h1,h2,.big{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif;margin:0}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h1{font-size:1.25rem;font-weight:700}
 select,input,button{font:inherit;color:inherit}
 .period{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
@@ -41,7 +46,7 @@ select,input,button{font:inherit;color:inherit}
 .sums .i b{color:var(--in)}.sums .o b{color:var(--out)}
 .sums .p{grid-column:1/-1;border:1px solid var(--line)}
 .acc{margin:10px 2px 0;color:var(--muted);font-size:.9rem}
-section{margin-top:22px}
+section{margin:0}
 h2{font-size:1.05rem;font-weight:700;margin-bottom:10px}
 form{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px;grid-template-columns:1fr 1fr}
 form .full{grid-column:1/-1}
@@ -80,7 +85,7 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
 .bk .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .bk .hint,.bk label{margin:0}
 .alt{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:600;cursor:pointer}
-.foot{margin-top:18px;color:var(--muted);font-size:.82rem;text-align:center}
+.foot{margin:0;color:var(--muted);font-size:.82rem;text-align:center}
 @media (max-width:480px){form{grid-template-columns:1fr}.bk .row{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
@@ -91,8 +96,15 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
     <h1>Controle financeiro</h1>
     <select id="period" class="period" aria-label="Período"></select>
   </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Menu">
+    <button role="tab" data-tab="principal" aria-selected="true">Principal</button>
+    <button role="tab" data-tab="lancar" aria-selected="false">Lançar</button>
+    <button role="tab" data-tab="categorias" aria-selected="false">Categorias</button>
+    <button role="tab" data-tab="lancamentos" aria-selected="false">Lançamentos</button>
+    <button role="tab" data-tab="backup" aria-selected="false">Backup</button>
+  </nav>
 
-  <div class="hero">
+  <div class="hero" data-panel="principal">
     <small id="balLabel">Saldo em conta</small>
     <p class="big" id="balance">R$ 0,00</p>
     <div class="bar" aria-hidden="true"><i class="i" id="barIn" style="width:50%"></i><i class="o" id="barOut" style="width:50%"></i></div>
@@ -103,7 +115,7 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
     </div>
   </div>
 
-  <section>
+  <section id="secInit" data-panel="lancar">
     <h2>Saldo inicial</h2>
     <form id="initForm" novalidate>
       <label class="full">Quanto você tinha na conta antes do primeiro lançamento? (R$)<input id="init" type="number" inputmode="decimal" step="0.01" placeholder="0,00"></label>
@@ -111,7 +123,7 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
     </form>
   </section>
 
-  <section>
+  <section data-panel="lancar">
     <h2>Novo lançamento</h2>
     <form id="form" novalidate>
       <div class="seg full" role="group" aria-label="Tipo">
@@ -130,17 +142,17 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
     </form>
   </section>
 
-  <section id="catSec">
+  <section id="catSec" data-panel="categorias">
     <h2>Despesas por categoria</h2>
     <div class="cats" id="cats"></div>
   </section>
 
-  <section>
+  <section data-panel="lancamentos">
     <h2>Lançamentos</h2>
     <ul id="list"></ul>
   </section>
 
-  <section>
+  <section data-panel="backup">
     <h2>Backup dos dados</h2>
     <div class="bk">
       <div class="row" id="bkBtns">
@@ -157,8 +169,8 @@ li .v{font-weight:600;font-variant-numeric:tabular-nums}
 </main>
 
 <script>
-const CATS={out:["Moradia","Alimentação","Cartão","Farmácia","Educação","Transporte","PSI","Lazer","Investimento","Outros"],
-            in:["Salário","Extra","Pensão","Pix recebido","Outros"]};
+const CATS={out:["Moradia","Alimentação","Transporte","Saúde","Lazer","Educação","Contas","Outros"],
+            in:["Salário","Extra","Investimentos","Outros"]};
 const KEY="controle-financeiro-v1";
 const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $=id=>document.getElementById(id);
@@ -225,6 +237,7 @@ $("list").onclick=e=>{
 };
 $("form").onsubmit=e=>{
   e.preventDefault();
+  $("err").style.color="";
   const desc=$("desc").value.trim(),value=parseFloat($("val").value),date=$("date").value;
   if(!desc){$("err").textContent="Escreva uma descrição.";return}
   if(!(value>0)){$("err").textContent="Informe um valor maior que zero.";return}
@@ -240,7 +253,7 @@ $("form").onsubmit=e=>{
   save();
   $("desc").value="";$("val").value="";$("n").value=1;updateMode();
   if(period!=="all")period=date.slice(0,7);
-  render();$("desc").focus();
+  render();$("err").style.color="var(--in)";$("err").textContent="Lançamento adicionado.";$("desc").focus();
 };
 
 let dl=null;
@@ -271,7 +284,14 @@ $("bkFile").onchange=async e=>{
 };
 if(window.claude&&window.claude.use){window.claude.use("downloads").then(d=>{dl=d;if(!d){$("bkBtns").hidden=true;$("bkNote").textContent="O download de arquivos não está disponível aqui. Abra o app em um navegador para fazer o backup."}}).catch(()=>{$("bkBtns").hidden=true})}
 
-load();$("init").value=init||"";$("date").value=today();setType("out");render();
+function showTab(t){
+  document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==t);
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===t)));
+  window.scrollTo(0,0);
+}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b)showTab(b.dataset.tab)};
+
+load();$("init").value=init||"";$("date").value=today();setType("out");render();showTab("principal");
 </script>
 </body>
 </html>
